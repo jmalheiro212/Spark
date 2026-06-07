@@ -590,6 +590,9 @@ function sendMessage(text) {
   // Build API call
   var system = buildPrompt(text);
   var messages = chatLog[currentChar].slice(-12); // last 6 exchanges
+  while (messages.length > 0 && messages[0].role === 'assistant') {
+    messages = messages.slice(1);
+  }
 
   var controller = new AbortController();
   var timer = setTimeout(function() { controller.abort(); }, 12000);
