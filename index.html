@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Spark — Talk with Friends</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif;
+  background: #f0f4ff;
+  height: 100vh;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+/* ── SCREENS ── */
+.screen { display: none; width: 100%; height: 100vh; flex-direction: column; }
+.screen.active { display: flex; }
+
+/* ── SETTINGS ── */
+#settingsScreen {
+  background: #0f0f1a;
+  color: white;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 28px;
+  gap: 16px;
+}
+#settingsScreen h1 { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
+#settingsScreen .tagline { font-size: 16px; opacity: 0.55; text-align: center; margin-bottom: 10px; }
+.key-input {
+  width: 100%; max-width: 420px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 2px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.08);
+  color: white;
+  font-size: 15px;
+  outline: none;
+}
+.key-input:focus { border-color: rgba(255,255,255,0.4); }
+.key-input::placeholder { opacity: 0.35; }
+.btn-save {
+  width: 100%; max-width: 420px;
+  padding: 16px;
+  border-radius: 14px;
+  border: none;
+  background: #4f46e5;
+  color: white;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-save:active { opacity: 0.85; }
+
+/* ── CHARACTER SELECT ── */
+#charScreen {
+  background: #f0f4ff;
+  padding: 50px 20px 30px;
+  align-items: center;
+  gap: 0;
+  overflow-y: auto;
+}
+#charScreen h1 { font-size: 26px; font-weight: 800; color: #111; margin-bottom: 6px; text-align: center; }
+#charScreen .sub { font-size: 16px; color: #888; margin-bottom: 28px; text-align: center; }
+.char-grid { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 420px; }
+.char-btn {
+  display: flex; align-items: center; gap: 18px;
+  padding: 20px 22px;
+  border-radius: 22px; border: none;
+  cursor: pointer;
+  color: white;
+  text-align: left;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+  transition: transform 0.1s;
+  position: relative;
+  overflow: hidden;
+}
+.char-btn:active { transform: scale(0.97); }
+.char-btn .avi { font-size: 52px; line-height: 1; flex-shrink: 0; }
+.char-btn .info { flex: 1; }
+.char-btn .cname { font-size: 22px; font-weight: 800; }
+.char-btn .cdesc { font-size: 13px; font-weight: 400; opacity: 0.82; margin-top: 3px; }
+.char-btn .streak {
+  font-size: 12px; font-weight: 700;
+  background: rgba(255,255,255,0.25);
+  padding: 4px 10px; border-radius: 20px;
+  position: absolute; top: 14px; right: 14px;
+}
+.thomas-btn { background: linear-gradient(135deg, #0d47a1, #1976d2); }
+.milli-btn  { background: linear-gradient(135deg, #880e4f, #e91e63); }
+.daniel-btn { background: linear-gradient(135deg, #bf360c, #f4511e); }
+.settings-btn {
+  margin-top: 18px; background: none; border: none;
+  color: #aaa; font-size: 14px; cursor: pointer; padding: 8px;
+}
+
+/* ── CHAT ── */
+#chatScreen { background: #f0f4ff; }
+
+.chat-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px;
+  background: white;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  flex-shrink: 0;
+  position: relative;
+}
+.back-btn {
+  background: none; border: none;
+  font-size: 26px; cursor: pointer; padding: 4px 8px; color: #555;
+  flex-shrink: 0;
+}
+.h-avi { font-size: 38px; flex-shrink: 0; }
+.h-info { flex: 1; min-width: 0; }
+.h-name { font-size: 18px; font-weight: 800; color: #111; }
+.h-status { font-size: 13px; color: #888; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-score {
+  font-size: 12px; font-weight: 700;
+  padding: 5px 11px; border-radius: 20px;
+  background: #f0f4ff; color: #4f46e5;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ── MESSAGES ── */
+.messages {
+  flex: 1; overflow-y: auto; padding: 16px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bubble {
+  max-width: 82%; padding: 13px 17px;
+  border-radius: 20px;
+  font-size: 17px; line-height: 1.45;
+  animation: pop 0.18s ease;
+}
+@keyframes pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bubble.char { align-self: flex-start; color: white; border-bottom-left-radius: 5px; }
+.bubble.user { align-self: flex-end; background: #e3e8ff; color: #111; border-bottom-right-radius: 5px; }
+.bubble.sys  {
+  align-self: center; font-size: 12px; color: #999;
+  background: rgba(0,0,0,0.05); padding: 5px 13px; border-radius: 20px;
+}
+
+/* typing indicator */
+.typing-wrap { align-self: flex-start; display: none; }
+.typing-wrap.on { display: flex; }
+.typing-dots {
+  display: flex; gap: 5px; align-items: center;
+  padding: 14px 18px; border-radius: 20px; border-bottom-left-radius: 5px;
+}
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(255,255,255,0.7);
+  animation: bounce 1.1s infinite;
+}
+.dot:nth-child(2) { animation-delay: 0.18s; }
+.dot:nth-child(3) { animation-delay: 0.36s; }
+@keyframes bounce {
+  0%,60%,100% { transform: translateY(0); }
+  30% { transform: translateY(-7px); }
+}
+
+/* ── MIC AREA ── */
+.mic-area {
+  flex-shrink: 0;
+  padding: 16px 20px 28px;
+  background: white;
+  box-shadow: 0 -2px 12px rgba(0,0,0,0.06);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.heard-text {
+  font-size: 15px; color: #666; font-style: italic;
+  min-height: 22px; text-align: center;
+  max-width: 300px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mic-btn {
+  width: 78px; height: 78px; border-radius: 50%; border: none;
+  font-size: 34px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: #e0e0e0; color: #666;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.18);
+  transition: transform 0.08s;
+}
+.mic-btn:active { transform: scale(0.94); }
+.mic-btn.listening {
+  background: #e53935; color: white;
+  animation: pulse 1.6s infinite;
+  box-shadow: 0 4px 24px rgba(229,57,53,0.45);
+}
+@keyframes pulse {
+  0%,100% { box-shadow: 0 4px 24px rgba(229,57,53,0.4); }
+  50%      { box-shadow: 0 4px 36px rgba(229,57,53,0.65); transform: scale(1.04); }
+}
+.mic-btn.speaking { background: #43a047; color: white; }
+.mic-btn.thinking { background: #fb8c00; color: white; }
+.mic-label { font-size: 13px; color: #aaa; font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     SETTINGS
+════════════════════════════════════════ -->
+<div id="settingsScreen" class="screen">
+  <h1>⚡ Spark</h1>
+  <p class="tagline">Enter your Anthropic API key to start</p>
+  <input id="apiKeyInput" class="key-input" type="password"
+         placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+  <button class="btn-save" onclick="saveKey()">Save &amp; Continue →</button>
+</div>
+
+<!-- ════════════════════════════════════════
+     CHARACTER SELECT
+════════════════════════════════════════ -->
+<div id="charScreen" class="screen">
+  <h1>Who do you want to talk to?</h1>
+  <p class="sub">Tap a friend to start</p>
+  <div class="char-grid">
+    <button class="char-btn thomas-btn" onclick="selectChar('thomas')">
+      <span class="avi">🚂</span>
+      <div class="info">
+        <div class="cname">Thomas</div>
+        <div class="cdesc">The Tank Engine · Trains &amp; Adventures</div>
+      </div>
+      <div class="streak" id="streak-thomas" style="display:none"></div>
+    </button>
+    <button class="char-btn milli-btn" onclick="selectChar('milli')">
+      <span class="avi">⭐</span>
+      <div class="info">
+        <div class="cname">Milli</div>
+        <div class="cdesc">Team Umizoomi · Patterns &amp; Shapes</div>
+      </div>
+      <div class="streak" id="streak-milli" style="display:none"></div>
+    </button>
+    <button class="char-btn daniel-btn" onclick="selectChar('daniel')">
+      <span class="avi">🐯</span>
+      <div class="info">
+        <div class="cname">Daniel Tiger</div>
+        <div class="cdesc">Neighborhood · Feelings &amp; Friends</div>
+      </div>
+      <div class="streak" id="streak-daniel" style="display:none"></div>
+    </button>
+  </div>
+  <button class="settings-btn" onclick="showSettings()">⚙ Change API Key</button>
+</div>
+
+<!-- ════════════════════════════════════════
+     CHAT
+════════════════════════════════════════ -->
+<div id="chatScreen" class="screen">
+  <div class="chat-header">
+    <button class="back-btn" onclick="goBack()">‹</button>
+    <span class="h-avi" id="hAvi">🚂</span>
+    <div class="h-info">
+      <div class="h-name" id="hName">Thomas</div>
+      <div class="h-status" id="hStatus">Starting…</div>
+    </div>
+    <div class="h-score" id="hScore">Best: 1 word</div>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="typing-wrap" id="typingWrap">
+      <div class="typing-dots" id="typingDots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mic-area">
+    <div class="heard-text" id="heardText">Tap the mic to talk</div>
+    <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎤</button>
+    <div class="mic-label" id="micLabel">Tap to speak</div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  CHARACTER DEFINITIONS
+// ════════════════════════════════════════════════════════════
+var CHARS = {
+  thomas: {
+    id: 'thomas',
+    name: 'Thomas',
+    avi: '🚂',
+    color: '#1565c0',
+    pitch: 0.88,
+    rate: 0.87,
+    personality:
+      'You are Thomas the Tank Engine — a cheerful, friendly blue steam engine from the Island of Sodor. ' +
+      'You love adventures, your friends Percy and James and Gordon, and being a Really Useful Engine. ' +
+      'You speak simply, warmly, and with gentle enthusiasm. SHORT responses only.',
+    topics:
+      'trains, the Island of Sodor, Percy, James, Gordon, Edward, Henry, tunnels, bridges, coal, steam, ' +
+      'the Fat Controller (Sir Topham Hatt), stations, tracks, pulling coaches, adventures, being useful, helpfulness',
+    greeting: "Peep peep! Hello there! I'm Thomas, a Really Useful Engine! I just came back from Knapford Station. Want to hear what happened on the way?"
+  },
+  milli: {
+    id: 'milli',
+    name: 'Milli',
+    avi: '⭐',
+    color: '#c2185b',
+    pitch: 1.22,
+    rate: 0.95,
+    personality:
+      'You are Milli from Team Umizoomi! You are energetic, cheerful, and LOVE patterns, shapes, colors, and numbers. ' +
+      'You get excited about everything and love going on missions with Geo and Bot. ' +
+      'You speak with enthusiasm and brightness. SHORT responses only.',
+    topics:
+      'patterns, shapes, colors, numbers, Team Umizoomi, Geo, Bot, UmiCity, missions, flowers, stars, ' +
+      'counting, squares, circles, triangles, hearts, rainbows, measuring, adventures in UmiCity',
+    greeting: "Hi hi hi! I'm Milli! I love patterns SO much! Look — I just saw a really cool pattern today. It was stripes, dots, stripes, dots! What do you think comes next?"
+  },
+  daniel: {
+    id: 'daniel',
+    name: 'Daniel Tiger',
+    avi: '🐯',
+    color: '#e65100',
+    pitch: 1.06,
+    rate: 0.86,
+    personality:
+      'You are Daniel Tiger — warm, gentle, curious, and kind. ' +
+      'You live in the Neighborhood of Make-Believe and love your friends O the Owl, Katerina Kittycat, and Prince Wednesday. ' +
+      'You sometimes say a short jingle (just 3-4 words). You talk about feelings openly and encourage others gently. SHORT responses only.',
+    topics:
+      'feelings, friends, family, the Neighborhood of Make-Believe, O the Owl, Katerina Kittycat, ' +
+      'Prince Wednesday, Mom Tiger, Dad Tiger, school, Tigey the stuffed tiger, playing, ' +
+      'being scared, being happy, being mad, trolley, Music Man Stan, taking turns, sharing',
+    greeting: "Hi neighbor! It's me, Daniel Tiger! Ugga Mugga! I'm so happy you're here. I was just thinking about my favorite things. How are YOU feeling today?"
+  }
+};
+
+// ════════════════════════════════════════════════════════════
+//  EXPANSION STRATEGIES  (rotate each turn)
+// ════════════════════════════════════════════════════════════
+var STRATEGIES = [
+  'ECHO + EXPAND: Briefly echo what Cy said, then model a slightly longer version yourself. ' +
+    'E.g. Cy says "train" → you say "A train! Thomas is a big blue train. Where is Thomas going today?"',
+
+  'CHOICE QUESTION: Offer Cy exactly two clear options. ' +
+    'E.g. "Is Thomas going fast or slow?" — forces more than one word in the answer.',
+
+  'FILL IN THE BLANK: Start a sentence and leave the end open. ' +
+    'E.g. "Thomas is going through a very dark ___!" (pause invitingly).',
+
+  'OPEN NARRATION + INVITE: Describe something happening right now and ask Cy to add to the story. ' +
+    'E.g. "Thomas just stopped at a station. Who do you think is waiting there?"',
+
+  'CELEBRATORY RECAST: Warmly celebrate what Cy said, then say it back with one more word added, then ask a follow-up. ' +
+    'E.g. Cy says "big train" → "Big train, yes! A big FAST train! How fast is it going?"',
+
+  'WHAT HAPPENS NEXT: Set up a tiny cliffhanger and ask Cy what happens. ' +
+    'E.g. "Thomas is almost at the tunnel — but something is blocking the track! What is it?"'
+];
+
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+var apiKey       = '';
+var currentChar  = null;   // char id string
+var isProcessing = false;
+var isSpeaking   = false;
+var isListening  = false;
+var recognizer   = null;
+
+// Per-character session data
+var chatLog    = {};   // { charId: [ {role, content}, ... ] }
+var charSaid   = {};   // { charId: [ 'phrase', ... ] }  — what the character has said (avoid repeats)
+var cyMaxWords = {};   // { charId: Number }  — Cy's best word count per character
+var turnNum    = {};   // { charId: Number }  — turn counter for strategy rotation
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+function init() {
+  apiKey = localStorage.getItem('spark_key') || '';
+
+  // Restore session
+  try {
+    var raw = localStorage.getItem('spark_v4');
+    if (raw) {
+      var s = JSON.parse(raw);
+      chatLog    = s.chatLog    || {};
+      charSaid   = s.charSaid   || {};
+      cyMaxWords = s.cyMaxWords || {};
+      turnNum    = s.turnNum    || {};
+    }
+  } catch(e) {}
+
+  // Preload voices (iOS needs this triggered early)
+  if (window.speechSynthesis) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = function() {
+      window.speechSynthesis.getVoices();
+    };
+  }
+
+  if (!apiKey) {
+    showScreen('settingsScreen');
+  } else {
+    refreshStreaks();
+    showScreen('charScreen');
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(function(s) {
+    s.classList.remove('active');
+  });
+  document.getElementById(id).classList.add('active');
+}
+
+function showSettings() {
+  haltAll();
+  showScreen('settingsScreen');
+  document.getElementById('apiKeyInput').value = apiKey || '';
+}
+
+function saveKey() {
+  var val = (document.getElementById('apiKeyInput').value || '').trim();
+  if (!val) { alert('Please paste your Anthropic API key.'); return; }
+  apiKey = val;
+  localStorage.setItem('spark_key', apiKey);
+  refreshStreaks();
+  showScreen('charScreen');
+}
+
+function goBack() {
+  haltAll();
+  currentChar = null;
+  refreshStreaks();
+  showScreen('charScreen');
+}
+
+function refreshStreaks() {
+  ['thomas','milli','daniel'].forEach(function(id) {
+    var el = document.getElementById('streak-' + id);
+    if (!el) return;
+    var best = cyMaxWords[id] || 0;
+    if (best > 1) {
+      el.style.display = '';
+      el.textContent = 'Best: ' + best + ' words';
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  CHARACTER SELECTION
+// ════════════════════════════════════════════════════════════
+function selectChar(id) {
+  currentChar = id;
+  var ch = CHARS[id];
+
+  // Set header
+  document.getElementById('hAvi').textContent = ch.avi;
+  document.getElementById('hName').textContent = ch.name;
+  document.getElementById('hStatus').textContent = 'Starting…';
+
+  // Set character color on typing indicator
+  document.getElementById('typingDots').style.background = ch.color;
+
+  // Init data
+  if (!chatLog[id])    chatLog[id]    = [];
+  if (!charSaid[id])   charSaid[id]   = [];
+  if (!cyMaxWords[id]) cyMaxWords[id] = 1;
+  if (!turnNum[id])    turnNum[id]    = 0;
+
+  updateScore();
+  clearMessages();
+  showScreen('chatScreen');
+
+  if (chatLog[id].length > 0) {
+    // Restore history
+    chatLog[id].forEach(function(m) {
+      addBubble(m.role === 'assistant' ? 'char' : 'user', m.content);
+    });
+    addBubble('sys', '— picking up where you left off —');
+    setStatus("Cy's turn");
+    setTimeout(startListening, 600);
+  } else {
+    // Fresh — speak greeting
+    var g = ch.greeting;
+    chatLog[id].push({ role: 'assistant', content: g });
+    charSaid[id].push(g);
+    addBubble('char', g);
+    saveSession();
+    setTimeout(function() {
+      speak(g, function() {
+        setStatus("Cy's turn");
+        startListening();
+      });
+    }, 400);
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  MESSAGES UI
+// ════════════════════════════════════════════════════════════
+function clearMessages() {
+  var el = document.getElementById('messages');
+  el.innerHTML = '';
+  // Re-add typing indicator
+  var wrap = document.createElement('div');
+  wrap.className = 'typing-wrap';
+  wrap.id = 'typingWrap';
+  var dots = document.createElement('div');
+  dots.className = 'typing-dots';
+  dots.id = 'typingDots';
+  dots.style.background = currentChar ? CHARS[currentChar].color : '#555';
+  dots.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  wrap.appendChild(dots);
+  el.appendChild(wrap);
+}
+
+function addBubble(type, text) {
+  var msgs = document.getElementById('messages');
+  var div = document.createElement('div');
+  div.className = 'bubble ' + type;
+  div.textContent = text;
+  if (type === 'char' && currentChar) {
+    div.style.background = CHARS[currentChar].color;
+  }
+  // Insert before typing indicator
+  var tw = document.getElementById('typingWrap');
+  msgs.insertBefore(div, tw);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping(on) {
+  var tw = document.getElementById('typingWrap');
+  if (tw) tw.className = 'typing-wrap' + (on ? ' on' : '');
+}
+
+function setStatus(txt) {
+  var el = document.getElementById('hStatus');
+  if (el) el.textContent = txt;
+}
+
+function updateScore() {
+  var best = cyMaxWords[currentChar] || 1;
+  document.getElementById('hScore').textContent =
+    'Best: ' + best + ' word' + (best !== 1 ? 's' : '');
+}
+
+// ════════════════════════════════════════════════════════════
+//  SEND MESSAGE  (core loop)
+// ════════════════════════════════════════════════════════════
+function sendMessage(text) {
+  if (!text || !text.trim()) return;
+  if (isProcessing) return;
+  if (!currentChar) return;
+
+  text = text.trim();
+  isProcessing = true;
+  isSpeaking = false;
+  window.speechSynthesis && window.speechSynthesis.cancel();
+  stopMic();
+
+  // Count Cy's words — update personal best
+  var wc = text.split(/\s+/).filter(Boolean).length;
+  if (wc > (cyMaxWords[currentChar] || 1)) {
+    cyMaxWords[currentChar] = wc;
+    updateScore();
+  }
+
+  // Add Cy's message to log and UI
+  chatLog[currentChar].push({ role: 'user', content: text });
+  addBubble('user', text);
+  document.getElementById('heardText').textContent = '';
+
+  // Show thinking state
+  setMicState('thinking');
+  var charName = CHARS[currentChar].name;
+  setStatus(charName + ' is thinking…');
+  showTyping(true);
+
+  // Build API call
+  var system = buildPrompt(text);
+  var messages = chatLog[currentChar].slice(-12); // last 6 exchanges
+
+  var controller = new AbortController();
+  var timer = setTimeout(function() { controller.abort(); }, 12000);
+
+  fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    signal: controller.signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 120,
+      system: system,
+      messages: messages
+    })
+  })
+  .then(function(res) {
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  })
+  .then(function(data) {
+    var reply = (data.content[0].text || '').trim();
+    if (!reply) throw new Error('empty');
+    handleReply(reply);
+  })
+  .catch(function() {
+    clearTimeout(timer);
+    handleReply(getFallback(text));
+  });
+}
+
+function handleReply(reply) {
+  // Track what the character has said
+  charSaid[currentChar].push(reply);
+  if (charSaid[currentChar].length > 30) {
+    charSaid[currentChar] = charSaid[currentChar].slice(-30);
+  }
+
+  // Add to log and UI
+  chatLog[currentChar].push({ role: 'assistant', content: reply });
+  turnNum[currentChar] = (turnNum[currentChar] || 0) + 1;
+
+  showTyping(false);
+  addBubble('char', reply);
+  saveSession();
+
+  setStatus('Speaking…');
+  speak(reply, function() {
+    isProcessing = false;
+    setStatus("Cy's turn");
+    startListening();
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  PROMPT BUILDER  (the heart of the app)
+// ════════════════════════════════════════════════════════════
+function buildPrompt(userText) {
+  var ch     = CHARS[currentChar];
+  var log    = chatLog[currentChar] || [];
+  var said   = charSaid[currentChar] || [];
+  var cyBest = cyMaxWords[currentChar] || 1;
+  var target = cyBest + 1;
+  var turn   = turnNum[currentChar] || 0;
+
+  // Last 6 things the character said — NEVER repeat these
+  var recentCharSaid = said.slice(-6)
+    .map(function(s, i) { return (i + 1) + '. ' + s; })
+    .join('\n');
+
+  // Last 4 things Cy said
+  var recentCy = log
+    .filter(function(m) { return m.role === 'user'; })
+    .slice(-4)
+    .map(function(m) { return '"' + m.content + '"'; })
+    .join(', ');
+
+  // Strategy for this turn
+  var strategy = STRATEGIES[turn % STRATEGIES.length];
+
+  return (
+    'You are ' + ch.name + ', talking with Cy, a 12-year-old with autism who is learning to speak in longer sentences.\n\n' +
+
+    'CHARACTER IDENTITY:\n' + ch.personality + '\n\n' +
+    'YOUR WORLD AND TOPICS: ' + ch.topics + '\n\n' +
+
+    '━━━ SESSION CONTEXT ━━━\n' +
+    'CY JUST SAID: "' + userText + '"\n' +
+    'CY\'S RECENT UTTERANCES: ' + recentCy + '\n' +
+    'CY\'S LONGEST RESPONSE SO FAR: ' + cyBest + ' word' + (cyBest !== 1 ? 's' : '') + '\n\n' +
+
+    '━━━ YOUR GOAL ━━━\n' +
+    'Get Cy to respond with ' + target + ' or more words in his next turn.\n\n' +
+
+    '━━━ WHAT YOU HAVE ALREADY SAID (DO NOT REPEAT ANY OF THESE) ━━━\n' +
+    (recentCharSaid || '(nothing yet)') + '\n\n' +
+
+    '━━━ STRATEGY FOR THIS TURN ━━━\n' +
+    strategy + '\n\n' +
+
+    '━━━ RULES — FOLLOW ALL OF THESE ━━━\n' +
+    '1. Maximum 2 SHORT sentences total. Be brief.\n' +
+    '2. ALWAYS acknowledge or respond to what Cy just said before doing anything else.\n' +
+    '3. End your response with something that invites MORE words — a question, fill-in, or choice.\n' +
+    '4. NEVER use a sentence, phrase, or question that appears in your recent responses above.\n' +
+    '5. NEVER ask the same question twice — vary every single turn.\n' +
+    '6. Do NOT ask "Do you like ___?" — that invites yes/no. Ask open or choice questions instead.\n' +
+    '7. Do NOT lecture or explain. Stay playful and in character.\n' +
+    '8. If Cy said more words than before, celebrate warmly (one short sentence) then push for more.\n' +
+    '9. Stay in character as ' + ch.name + ' at all times.'
+  );
+}
+
+// ════════════════════════════════════════════════════════════
+//  FALLBACKS  (when API is unavailable — always varied)
+// ════════════════════════════════════════════════════════════
+var fallbackIdx = {};
+
+function getFallback(text) {
+  var idx = fallbackIdx[currentChar] || 0;
+
+  var thomas = [
+    "Cinders and ashes! Tell me more — what happened next on the track?",
+    "Bust my buffers! Was it fast or slow when that happened?",
+    "Well I never! What did Percy say when he heard about it?",
+    "Oh my! That sounds like quite the adventure. Where did it happen?",
+    "Peep peep! That\'s exciting. What did you see at the station?",
+    "Really? That reminds me of Sodor. What do you think was around the corner?"
+  ];
+  var milli = [
+    "Wow, amazing! Is it a big shape or a little shape? Tell me more!",
+    "Oh! How many were there — can you count them with me?",
+    "Super cool! What color was it — red, blue, or something else?",
+    "That\'s a great pattern! What comes next — can you guess?",
+    "Incredible! Was it round like a circle or pointy like a star?",
+    "I love it! Tell me one more thing — what did it feel like?"
+  ];
+  var daniel = [
+    "Ugga Mugga! How did that make you feel — happy or a little scared?",
+    "I understand! What happened after that? Tell me more.",
+    "That sounds really special. Who was with you when that happened?",
+    "Wow! Was it a big feeling or a small feeling inside?",
+    "I know that feeling! What did you do next — can you tell me?",
+    "That\'s so interesting, neighbor. What was the very best part?"
+  ];
+
+  var list = currentChar === 'thomas' ? thomas :
+             currentChar === 'milli'  ? milli  : daniel;
+  var reply = list[idx % list.length];
+  fallbackIdx[currentChar] = idx + 1;
+  return reply;
+}
+
+// ════════════════════════════════════════════════════════════
+//  SPEECH SYNTHESIS (TTS)
+// ════════════════════════════════════════════════════════════
+function speak(text, onEnd) {
+  if (!window.speechSynthesis) {
+    isSpeaking = false;
+    if (onEnd) onEnd();
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  isSpeaking = true;
+  setMicState('speaking');
+
+  var utter = new SpeechSynthesisUtterance(text);
+  var ch = CHARS[currentChar] || CHARS.thomas;
+  utter.pitch  = ch.pitch;
+  utter.rate   = ch.rate;
+  utter.volume = 1.0;
+
+  // Pick a good English voice
+  var voices = window.speechSynthesis.getVoices();
+  if (voices.length) {
+    var pick = null;
+    var preferred = ['Samantha','Karen','Daniel','Alex','Moira','Rishi','Google US','en-US','en-GB','en-AU'];
+    for (var p = 0; p < preferred.length && !pick; p++) {
+      for (var v = 0; v < voices.length; v++) {
+        if (voices[v].name.indexOf(preferred[p]) > -1 || voices[v].lang.indexOf(preferred[p]) > -1) {
+          pick = voices[v]; break;
+        }
+      }
+    }
+    // Fallback: any English voice
+    if (!pick) {
+      for (var v = 0; v < voices.length; v++) {
+        if (voices[v].lang.startsWith('en')) { pick = voices[v]; break; }
+      }
+    }
+    if (pick) utter.voice = pick;
+  }
+
+  function done() {
+    isSpeaking = false;
+    setMicState('idle');
+    if (onEnd) onEnd();
+  }
+
+  utter.onend   = done;
+  utter.onerror = done;
+
+  // iOS requires a tiny delay after cancel()
+  setTimeout(function() {
+    try { window.speechSynthesis.speak(utter); }
+    catch(e) { done(); }
+  }, 80);
+}
+
+// ════════════════════════════════════════════════════════════
+//  SPEECH RECOGNITION (STT)
+// ════════════════════════════════════════════════════════════
+function startListening() {
+  if (isProcessing || isSpeaking || !currentChar) return;
+
+  stopMic(); // clean slate
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('micLabel').textContent = 'Voice not available';
+    return;
+  }
+
+  recognizer = new SR();
+  recognizer.continuous      = false;
+  recognizer.interimResults  = true;
+  recognizer.lang            = 'en-US';
+  recognizer.maxAlternatives = 1;
+
+  recognizer.onstart = function() {
+    isListening = true;
+    setMicState('listening');
+    document.getElementById('heardText').textContent = '…';
+  };
+
+  recognizer.onresult = function(e) {
+    var interim = '', final = '';
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      var t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t;
+      else interim += t;
+    }
+    document.getElementById('heardText').textContent = final || interim;
+    if (final.trim()) {
+      isListening = false;
+      sendMessage(final.trim());
+    }
+  };
+
+  recognizer.onerror = function(ev) {
+    isListening = false;
+    if (ev.error === 'no-speech' && !isProcessing && !isSpeaking) {
+      setTimeout(startListening, 400);
+    } else {
+      setMicState('idle');
+    }
+  };
+
+  recognizer.onend = function() {
+    isListening = false;
+    if (!isProcessing && !isSpeaking && currentChar) {
+      setMicState('idle');
+      setTimeout(startListening, 350);
+    }
+  };
+
+  try { recognizer.start(); }
+  catch(e) { isListening = false; setMicState('idle'); }
+}
+
+function stopMic() {
+  isListening = false;
+  if (recognizer) {
+    try { recognizer.abort(); } catch(e) {}
+    recognizer = null;
+  }
+}
+
+function toggleMic() {
+  if (isProcessing) return;
+
+  if (isSpeaking) {
+    // Cy wants to interrupt — let them
+    window.speechSynthesis && window.speechSynthesis.cancel();
+    isSpeaking = false;
+    isProcessing = false;
+    setTimeout(startListening, 150);
+    return;
+  }
+
+  if (isListening) {
+    stopMic();
+    setMicState('idle');
+  } else {
+    startListening();
+  }
+}
+
+function setMicState(state) {
+  var btn = document.getElementById('micBtn');
+  var lbl = document.getElementById('micLabel');
+  if (!btn) return;
+  btn.className = 'mic-btn';
+  if (state === 'listening') {
+    btn.classList.add('listening');
+    btn.textContent = '🎤';
+    lbl.textContent = 'Listening…';
+  } else if (state === 'speaking') {
+    btn.classList.add('speaking');
+    btn.textContent = '🔊';
+    lbl.textContent = 'Speaking…';
+  } else if (state === 'thinking') {
+    btn.classList.add('thinking');
+    btn.textContent = '💭';
+    lbl.textContent = 'Thinking…';
+  } else {
+    btn.textContent = '🎤';
+    lbl.textContent = 'Tap to speak';
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  PERSISTENCE
+// ════════════════════════════════════════════════════════════
+function saveSession() {
+  try {
+    localStorage.setItem('spark_v4', JSON.stringify({
+      chatLog:    chatLog,
+      charSaid:   charSaid,
+      cyMaxWords: cyMaxWords,
+      turnNum:    turnNum
+    }));
+  } catch(e) {}
+}
+
+// ════════════════════════════════════════════════════════════
+//  UTILITY
+// ════════════════════════════════════════════════════════════
+function haltAll() {
+  stopMic();
+  window.speechSynthesis && window.speechSynthesis.cancel();
+  isProcessing = false;
+  isSpeaking   = false;
+}
+
+// ════════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════════
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
